@@ -1,53 +1,43 @@
 import Link from "next/link";
-import {HandCoins, ClipboardList} from "lucide-react";
+import { ArrowRight, PackageCheck, PackagePlus } from "lucide-react";
+
+const OPCOES = [
+    {
+        href: "/emprestar",
+        titulo: "Emprestar",
+        texto: "O professor vai levar notebooks ou celulares.",
+        Icone: PackagePlus,
+    },
+    {
+        href: "/emprestimos",
+        titulo: "Devolver",
+        texto: "O professor está trazendo os equipamentos de volta.",
+        Icone: PackageCheck,
+    },
+];
 
 export default function Inicio() {
-  return (
-      <main>
-        <section className="hero" aria-labelledby="titulo-principal">
-          <div className="container">
-            <h2 id="titulo-principal">Sistema de Empréstimos</h2>
+    return (
+        <main className="pagina pagina-estreita inicio">
+            <header className="pagina-topo">
+                <h1>O que você vai fazer?</h1>
+                <p>Toque em uma das opções.</p>
+            </header>
 
-            <p>
-              O que você deseja fazer? Escolha uma das opções abaixo para prosseguir.
-            </p>
-
-            <div className="actions">
-              <article className="action-card">
-                <div className="action-card-header">
-                  <HandCoins className="action-icon" size={40} />
-
-                  <h2>Emprestar</h2>
-                </div>
-
-                <p>
-                  Registre um novo empréstimo informando o nome do professor,
-                  a data e os dispositivos utilizados.
-                </p>
-
-                <Link href="/emprestar" className="action-button">
-                  Fazer empréstimo
-                </Link>
-              </article>
-
-              <article className="action-card">
-                <div className="action-card-header">
-                  <ClipboardList className="action-icon" size={38} />
-
-                  <h2>Devolver empréstimos</h2>
-                </div>
-
-                <p>
-                  Registre a devolução dos dispositivos emprestados e atualize o status dos empréstimos.
-                </p>
-
-                <Link href="/emprestimos" className="action-button">
-                  Devolver empréstimos
-                </Link>
-              </article>
+            <div className="opcoes">
+                {OPCOES.map(({ href, titulo, texto, Icone }) => (
+                    <Link key={href} href={href} className="cartao opcao">
+                        <span className="opcao-icone" aria-hidden="true">
+                            <Icone size={28} />
+                        </span>
+                        <span className="opcao-textos">
+                            <span className="opcao-titulo">{titulo}</span>
+                            <span className="opcao-texto">{texto}</span>
+                        </span>
+                        <ArrowRight className="opcao-seta" size={22} aria-hidden="true" />
+                    </Link>
+                ))}
             </div>
-          </div>
-        </section>
-      </main>
-  );
+        </main>
+    );
 }

@@ -1,142 +1,72 @@
 import { NextResponse } from "next/server";
-import { db } from "@/lib/db";
+import { codigoErroBanco, registrarEmprestimo } from "@/lib/emprestimos";
+import type { TipoEquipamento } from "@/lib/tipos";
+
+const NOME_VALIDO = /^[\p{L}\s.'-]{3,80}$/u;
+const DATA_VALIDA = /^\d{4}-\d{2}-\d{2}$/;
+
+function erro(mensagem: string, status: number) {
+    return NextResponse.json({ erro: mensagem }, { status });
+}
 
 export async function POST(request: Request) {
+    let body: Record<string, unknown>;
     try {
-        const body = await request.json();
+        body = await request.json();
+    } catch {
+        return erro("Dados do empréstimo inválidos.", 400);
+    }
 
-        const {
+    const professor = typeof body.professor === "string"
+        ? body.professor.trim().replace(/\s+/g, " ")
+        : "";
+    const data = typeof body.data === "string" ? body.data : "";
+    const tipo = body.tipo as TipoEquipamento;
+    const equipamentos = tipo === "notebook" ? body.notebooks : body.celulares;
+
+    if (!NOME_VALIDO.test(professor)) {
+        return erro("Informe um nome de professor válido.", 400);
+    }
+    if (!DATA_VALIDA.test(data)) {
+        return erro("Informe uma data válida.", 400);
+    }
+    if (tipo !== "notebook" && tipo !== "celular") {
+        return erro("Tipo de empréstimo inválido.", 400);
+    }
+    if (
+        !Array.isArray(equipamentos) ||
+        equipamentos.length === 0 ||
+        equipamentos.length > 100 ||
+        !equipamentos.every((id) => Number.isInteger(id) && id > 0)
+    ) {
+        return erro(`Selecione pelo menos um ${tipo}.`, 400);
+    }
+
+    try {
+        const emprestimoId = await registrarEmprestimo({
             professor,
             data,
             tipo,
-            notebooks,
-            celulares,
-        } = body;
+            equipamentos: [...new Set(equipamentos as number[])],
+        });
 
-        if (
-            !professor ||
-            !data ||
-            !["notebook", "celular"].includes(tipo)
-        ) {
-            return NextResponse.json(
-                {
-                    erro: "Dados do empréstimo inválidos.",
-                },
-                {
-                    status: 400,
-                }
-            );
-        }
-
-        const equipamentos =
-            tipo === "notebook"
-                ? notebooks
-                : celulares;
-
-        if (
-            !Array.isArray(equipamentos) ||
-            equipamentos.length === 0
-        ) {
-            return NextResponse.json(
-                {
-                    erro: `Selecione pelo menos um ${
-                        tipo === "notebook"
-                            ? "notebook"
-                            : "celular"
-                    }.`,
-                },
-                {
-                    status: 400,
-                }
-            );
-        }
-
-        const client = await db.connect();
-
-        try {
-            await client.query("BEGIN");
-
-            const emprestimoResult = await client.query(
-                `
-                    INSERT INTO emprestimos
-                    (
-                        professor,
-                        data_emprestimo,
-                        tipo_emprestimo
-                    )
-                    VALUES
-                        ($1, $2, $3)
-                        RETURNING id;
-                `,
-                [professor, data, tipo]
-            );
-
-            const emprestimoId =
-                emprestimoResult.rows[0].id;
-
-            if (tipo === "notebook") {
-                await client.query(
-                    `
-                        INSERT INTO emprestimo_notebooks
-                        (
-                            emprestimo_id,
-                            notebook_id
-                        )
-                        SELECT
-                            $1,
-                            UNNEST($2::INTEGER[]);
-                    `,
-                    [emprestimoId, equipamentos]
-                );
-            } else {
-                await client.query(
-                    `
-                        INSERT INTO emprestimo_celulares
-                        (
-                            emprestimo_id,
-                            celular_id
-                        )
-                        SELECT
-                            $1,
-                            UNNEST($2::INTEGER[]);
-                    `,
-                    [emprestimoId, equipamentos]
-                );
-            }
-
-            await client.query("COMMIT");
-
-            return NextResponse.json(
-                {
-                    sucesso: true,
-                    emprestimoId,
-                },
-                {
-                    status: 201,
-                }
-            );
-
-        } catch (error) {
-            await client.query("ROLLBACK");
-            throw error;
-
-        } finally {
-            client.release();
-        }
-
+        return NextResponse.json({ sucesso: true, emprestimoId }, { status: 201 });
     } catch (error) {
-        console.error(
-            "ERRO AO REGISTRAR EMPRÉSTIMO:",
-            error
-        );
+        const codigo = codigoErroBanco(error);
 
-        return NextResponse.json(
-            {
-                erro: "Não foi possível registrar o empréstimo.",
-            },
-            {
-                status: 500,
-            }
-        );
+        // Índice único parcial: outra pessoa emprestou o mesmo item segundos antes.
+        if (codigo === "23505") {
+            return erro(
+                `Um dos ${tipo === "notebook" ? "notebooks" : "celulares"} escolhidos acabou de ser emprestado. A lista foi atualizada, escolha novamente.`,
+                409
+            );
+        }
+        // Chave estrangeira: id de equipamento que não existe.
+        if (codigo === "23503") {
+            return erro("Equipamento inválido. Atualize a página e tente de novo.", 400);
+        }
+
+        console.error("ERRO AO REGISTRAR EMPRÉSTIMO:", error);
+        return erro("Não foi possível registrar o empréstimo.", 500);
     }
 }

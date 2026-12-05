@@ -2,11 +2,10 @@ type LoadingProps = {
     mensagem?: string;
 };
 
-export default function Loading({ mensagem = "Carregando..." }: LoadingProps) {
+export default function Loading({ mensagem = "Carregando…" }: LoadingProps) {
     return (
-        <div className="loading-content">
-            <div className="loading-spinner"></div>
-
+        <div className="carregando" role="status">
+            <span className="spinner" aria-hidden="true" />
             <p>{mensagem}</p>
         </div>
     );

@@ -1,110 +1,52 @@
 import { NextResponse } from "next/server";
-import { db } from "@/lib/db";
+import { createHash, timingSafeEqual } from "node:crypto";
+import { excluirEmprestimo, paraId } from "@/lib/emprestimos";
 
 type Params = {
-    params: Promise<{
-        id: string;
-    }>;
+    params: Promise<{ id: string }>;
 };
 
+function erro(mensagem: string, status: number) {
+    return NextResponse.json({ erro: mensagem }, { status });
+}
+
+/** Compara em tempo constante para não vazar a senha por medição de tempo. */
+function senhaCorreta(senha: string) {
+    const esperada = process.env.SENHA_DE_EXCLUSAO;
+    if (!esperada) return false;
+
+    const hash = (texto: string) => createHash("sha256").update(texto).digest();
+    return timingSafeEqual(hash(senha), hash(esperada));
+}
+
 export async function DELETE(request: Request, { params }: Params) {
+    const id = paraId((await params).id);
+    if (!id) return erro("ID do empréstimo inválido.", 400);
+
+    let senha: unknown;
     try {
-        const { id } = await params;
+        ({ senha } = await request.json());
+    } catch {
+        return erro("Senha não informada.", 401);
+    }
 
-        const idNumerico = Number(id);
+    if (typeof senha !== "string" || !senha) {
+        return erro("Senha não informada.", 401);
+    }
+    if (!senhaCorreta(senha)) {
+        return erro("Senha incorreta.", 401);
+    }
 
-        if (!Number.isInteger(idNumerico) || idNumerico <= 0) {
-            return NextResponse.json(
-                {
-                    erro: "ID do empréstimo inválido.",
-                },
-                {
-                    status: 400,
-                }
-            );
-        }
+    try {
+        const excluido = await excluirEmprestimo(id);
+        if (!excluido) return erro("Empréstimo não encontrado.", 404);
 
-        const body = await request.json();
-
-        const { senha } = body;
-
-        if (!senha) {
-            return NextResponse.json(
-                {
-                    erro: "Senha não informada.",
-                },
-                {
-                    status: 401,
-                }
-            );
-        }
-
-        if (senha !== process.env.SENHA_DE_EXCLUSAO) {
-            return NextResponse.json(
-                {
-                    erro: "Senha incorreta.",
-                },
-                {
-                    status: 401,
-                }
-            );
-        }
-
-        const client = await db.connect();
-
-        try {
-            await client.query("BEGIN");
-
-            const result = await client.query(
-                `
-                    DELETE FROM emprestimos
-                    WHERE id = $1
-                    RETURNING id;
-                `,
-                [idNumerico]
-            );
-
-            if (result.rowCount === 0) {
-                await client.query("ROLLBACK");
-
-                return NextResponse.json(
-                    {
-                        erro: "Empréstimo não encontrado.",
-                    },
-                    {
-                        status: 404,
-                    }
-                );
-            }
-
-            await client.query("COMMIT");
-
-            return NextResponse.json({
-                sucesso: true,
-                mensagem: "Empréstimo excluído com sucesso.",
-            });
-
-        } catch (error) {
-            await client.query("ROLLBACK");
-            throw error;
-
-        } finally {
-            client.release();
-        }
-
+        return NextResponse.json({
+            sucesso: true,
+            mensagem: "Empréstimo excluído com sucesso.",
+        });
     } catch (error) {
-        console.error(
-            "ERRO AO EXCLUIR EMPRÉSTIMO:",
-            error
-        );
-
-        return NextResponse.json(
-            {
-                erro: "Não foi possível excluir o empréstimo.",
-            },
-            {
-                status: 500,
-            }
-        );
+        console.error("ERRO AO EXCLUIR EMPRÉSTIMO:", error);
+        return erro("Não foi possível excluir o empréstimo.", 500);
     }
 }

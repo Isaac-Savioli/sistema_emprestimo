@@ -1,480 +1,278 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { Check, Laptop, Smartphone } from "lucide-react";
 import Loading from "@/components/Loading";
+import Sucesso from "@/components/Sucesso";
+import { contarEquipamentos, hojeISO } from "@/lib/formatar";
+import { NOMES_TIPO, type EquipamentosPorTipo, type TipoEquipamento } from "@/lib/tipos";
 
-type Notebook = {
-    id: number;
-    numero: string;
-    disponivel: boolean;
+type Props = {
+    equipamentos: EquipamentosPorTipo;
+    professores: string[];
 };
-type Celular = {
-    id: number;
-    numero: string;
-    disponivel: boolean;
-}
 
-const Formulario = () => {
+type CampoComErro = "professor" | "data" | "equipamentos";
+
+const NOME_VALIDO = /^[\p{L}\s.'-]+$/u;
+
+const OPCOES_TIPO: { tipo: TipoEquipamento; Icone: typeof Laptop }[] = [
+    { tipo: "notebook", Icone: Laptop },
+    { tipo: "celular", Icone: Smartphone },
+];
+
+export default function Formulario({ equipamentos, professores }: Props) {
     const router = useRouter();
 
-    const [notebooks, setNotebooks] = useState<Notebook[]>([]);
     const [professor, setProfessor] = useState("");
-    const [data, setData] = useState(obterDataAtual());
-    const [equipamentosSelecionados, setEquipamentosSelecionados] = useState<number[]>([]);
-    const [mensagem, setMensagem] = useState("");
-    const [tipoMensagem, setTipoMensagem] = useState<"erro" | "sucesso" | "">("");
-    const [registrando, setRegistrando] = useState(false);
+    const [data, setData] = useState(hojeISO);
+    const [tipo, setTipo] = useState<TipoEquipamento>("notebook");
+    const [marcados, setMarcados] = useState<number[]>([]);
+    const [erro, setErro] = useState<{ campo?: CampoComErro; mensagem: string } | null>(null);
+    const [enviando, setEnviando] = useState(false);
     const [sucesso, setSucesso] = useState(false);
-    const [tipoEmprestimo, setTipoEmprestimo] = useState<"notebook" | "celular">("notebook");
-    const [celulares, setCelulares] = useState<Celular[]>([]);
 
-    function obterDataAtual() {
-        const hoje = new Date();
+    const lista = equipamentos[tipo];
+    const disponiveis = lista.filter((item) => item.disponivel);
+    // Se a lista for atualizada e um item marcado deixar de estar livre, ele sai da seleção.
+    const selecionados = marcados.filter((id) => disponiveis.some((item) => item.id === id));
+    const nomes = NOMES_TIPO[tipo];
 
-        const ano = hoje.getFullYear();
-        const mes = String(hoje.getMonth() + 1).padStart(2, "0");
-        const dia = String(hoje.getDate()).padStart(2, "0");
-
-        return `${ano}-${mes}-${dia}`;
+    function alternar(id: number) {
+        setErro(null);
+        setMarcados((anteriores) =>
+            anteriores.includes(id)
+                ? anteriores.filter((item) => item !== id)
+                : [...anteriores, id]
+        );
     }
 
-    useEffect(() => {
-        async function buscarEquipamentos() {
-            try {
-                const response = await fetch("/api/equipamentos");
-
-                if (!response.ok) {
-                    throw new Error("Erro ao buscar equipamentos");
-                }
-
-                const dados = await response.json();
-
-                setNotebooks(dados.notebooks);
-                setCelulares(dados.celulares);
-
-            } catch (error) {
-                console.error(
-                    "Erro ao buscar equipamentos:",
-                    error
-                );
-
-                setMensagem(
-                    "Não foi possível carregar os equipamentos."
-                );
-
-                setTipoMensagem("erro");
-            }
-        }
-
-        buscarEquipamentos();
-    }, []);
-    function selecionarEquipamento(id: number) {
-        setMensagem("");
-        setTipoMensagem("");
-
-        setEquipamentosSelecionados((anteriores) => {
-            if (anteriores.includes(id)) {
-                return anteriores.filter(
-                    (equipamentoId) => equipamentoId !== id
-                );
-            }
-
-            return [...anteriores, id];
-        });
+    function trocarTipo(novo: TipoEquipamento) {
+        setTipo(novo);
+        setMarcados([]);
+        setErro(null);
     }
 
-    function validarFormulario() {
+    function validar(): { campo: CampoComErro; mensagem: string } | null {
         const nome = professor.trim();
 
-        // Nome obrigatório
-        if (!nome) {
-            return "Informe o nome do professor.";
-        }
-
-        // Nome muito curto
         if (nome.length < 3) {
-            return "O nome do professor deve ter pelo menos 3 caracteres.";
+            return { campo: "professor", mensagem: "Escreva o nome do professor (pelo menos 3 letras)." };
         }
-
-        // Permite letras, espaços, acentos, hífen e apóstrofo
-        const nomeValido = /^[A-Za-zÀ-ÿ\s'-]+$/;
-
-        if (!nomeValido.test(nome)) {
-            return "O nome do professor contém caracteres inválidos.";
+        if (nome.length > 80 || !NOME_VALIDO.test(nome)) {
+            return { campo: "professor", mensagem: "O nome do professor deve ter apenas letras." };
         }
-
-        // Data obrigatória
-        if (!data) {
-            return "Informe a data do empréstimo.";
+        if (!data || data < hojeISO()) {
+            return { campo: "data", mensagem: "A data não pode ser anterior a hoje." };
         }
-
-        // Verifica se a data é válida
-        const dataSelecionada = new Date(`${data}T00:00:00`);
-
-        if (Number.isNaN(dataSelecionada.getTime())) {
-            return "Informe uma data válida.";
+        if (selecionados.length === 0) {
+            return {
+                campo: "equipamentos",
+                mensagem: `Toque em pelo menos um ${nomes.singular.toLowerCase()} para selecionar.`,
+            };
         }
-
-        // Não permite data anterior ao dia atual
-        const hoje = new Date();
-        hoje.setHours(0, 0, 0, 0);
-
-        if (dataSelecionada < hoje) {
-            return "A data do empréstimo não pode ser anterior a hoje.";
-        }
-
-        // Pelo menos um equipamento
-        if (equipamentosSelecionados.length === 0) {
-            return `Selecione pelo menos um ${
-                tipoEmprestimo === "notebook"
-                    ? "notebook"
-                    : "celular"
-            }.`;
-        }
-
-// Confirma que todos os selecionados continuam disponíveis
-        const equipamentos =
-            tipoEmprestimo === "notebook"
-                ? notebooks
-                : celulares;
-
-        const algumIndisponivel = equipamentosSelecionados.some((id) => {
-            const equipamento = equipamentos.find(
-                (item) => item.id === id
-            );
-
-            return !equipamento || !equipamento.disponivel;
-        });
-
-        if (algumIndisponivel) {
-            return `Um dos ${
-                tipoEmprestimo === "notebook"
-                    ? "notebooks"
-                    : "celulares"
-            } selecionados não está disponível.`;
-        }
+        return null;
     }
 
-    async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    async function enviar(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
+        if (enviando || sucesso) return;
 
-        setMensagem("");
-        setTipoMensagem("");
-
-        const erroValidacao = validarFormulario();
-
-        if (erroValidacao) {
-            setMensagem(erroValidacao);
-            setTipoMensagem("erro");
+        const problema = validar();
+        if (problema) {
+            setErro(problema);
+            document.getElementById(problema.campo)?.focus();
             return;
         }
 
-        setRegistrando(true);
+        setErro(null);
+        setEnviando(true);
 
         try {
             const response = await fetch("/api/emprestar", {
                 method: "POST",
-                headers: {
-                    "Content-Type": "application/json",
-                },
+                headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
                     professor: professor.trim(),
                     data,
-                    tipo: tipoEmprestimo,
-                    ...(tipoEmprestimo === "notebook")
-                    ? {
-                        notebooks: equipamentosSelecionados,
-                      }
-                    :{
-                        celulares: equipamentosSelecionados,
-                        }
+                    tipo,
+                    [tipo === "notebook" ? "notebooks" : "celulares"]: selecionados,
                 }),
             });
 
-            const resultado = await response.json();
-
             if (!response.ok) {
-                setMensagem(
-                    resultado.erro || "Não foi possível registrar o empréstimo."
-                );
-                setTipoMensagem("erro");
+                const resultado = await response.json().catch(() => ({}));
+                setErro({ mensagem: resultado.erro || "Não foi possível registrar o empréstimo." });
+                // Alguém emprestou o mesmo item agora há pouco: busca a lista atualizada.
+                if (response.status === 409) router.refresh();
                 return;
             }
 
-            setRegistrando(false);
             setSucesso(true);
-
-            setTimeout(() => {
-                router.push("/");
-            }, 1500);
-
-        } catch (error) {
-            console.error("Erro ao registrar empréstimo:", error);
-
-            setMensagem("Não foi possível conectar ao servidor.");
-            setTipoMensagem("erro");
+            setTimeout(() => router.push("/"), 1500);
+        } catch {
+            setErro({ mensagem: "Sem conexão com o servidor. Tente de novo." });
         } finally {
-            setRegistrando(false);
+            setEnviando(false);
         }
     }
+
+    const rotuloBotao =
+        selecionados.length > 0
+            ? `Emprestar ${contarEquipamentos(tipo, selecionados.length)}`
+            : "Emprestar";
+
     return (
-        <main className="loan-page">
-            <section
-                className="loan-container"
-                aria-labelledby="titulo-emprestimo"
-            >
-                <div className="loan-header">
-                    <h1 id="titulo-emprestimo">
-                        Registrar empréstimo
-                    </h1>
+        <main className="pagina pagina-estreita">
+            <header className="pagina-topo">
+                <h1>Novo empréstimo</h1>
+                <p>Siga os 3 passos e toque em Emprestar.</p>
+            </header>
 
-                    <p>
-                        Preencha os dados abaixo e selecione os notebooks que serão
-                        utilizados.
-                    </p>
-                </div>
+            <form className="cartao formulario" onSubmit={enviar} noValidate>
+                <section className="passo">
+                    <h2 className="passo-titulo">
+                        <span className="passo-numero">1</span>
+                        Quem vai usar?
+                    </h2>
 
-                <form
-                    className="loan-form"
-                    onSubmit={handleSubmit}
-                >
-                    <div className="form-group">
-                        <label htmlFor="professor">
-                            Nome do Professor
-                        </label>
-
-                        <input
-                            type="text"
-                            id="professor"
-                            name="professor"
-                            placeholder="Digite o nome do Professor"
-                            value={professor}
-                            onChange={(event) =>
-                                setProfessor(event.target.value)
-                            }
-                            required
-                        />
-                    </div>
-
-                    <div className="form-group">
-                        <label htmlFor="data">
-                            Data do empréstimo
-                        </label>
-
-                        <input
-                            type="date"
-                            id="data"
-                            name="data"
-                            value={data}
-                            onChange={(event) =>
-                                setData(event.target.value)
-                            }
-                            min={obterDataAtual()}
-                            required
-                        />
-                    </div>
-
-                    <div className="form-group">
-
-                        <label>
-                            Tipo de empréstimo
-                        </label>
-
-                        <div className="loan-type-options">
-
-                            <button
-                                type="button"
-                                className={`loan-type-button ${
-                                    tipoEmprestimo === "notebook"
-                                        ? "selected"
-                                        : ""
-                                }`}
-                                onClick={() => {
-                                    setTipoEmprestimo("notebook");
-                                    setEquipamentosSelecionados([]);
+                    <div className="campos-linha">
+                        <div className="campo">
+                            <label htmlFor="professor">Nome do professor</label>
+                            <input
+                                id="professor"
+                                type="text"
+                                list="lista-professores"
+                                placeholder="Ex.: Maria Souza"
+                                autoComplete="off"
+                                autoCapitalize="words"
+                                maxLength={80}
+                                value={professor}
+                                onChange={(event) => {
+                                    setProfessor(event.target.value);
+                                    if (erro?.campo === "professor") setErro(null);
                                 }}
-                            >
-                                Notebook
-                            </button>
-
-                            <button
-                                type="button"
-                                className={`loan-type-button ${
-                                    tipoEmprestimo === "celular"
-                                        ? "selected"
-                                        : ""
-                                }`}
-                                onClick={() => {
-                                    setTipoEmprestimo("celular");
-                                    setEquipamentosSelecionados([]);
-                                }}
-                            >
-                                Celular
-                            </button>
-
-                        </div>
-
-                    </div>
-
-                    <fieldset className="notebooks-fieldset">
-
-                        <legend>
-                            {tipoEmprestimo === "notebook"
-                                ? "Notebooks"
-                                : "Celulares"}
-                        </legend>
-
-                        <p className="fieldset-description">
-                            {tipoEmprestimo === "notebook"
-                                ? "Selecione os notebooks disponíveis para este empréstimo."
-                                : "Selecione os celulares disponíveis para este empréstimo."}
-                        </p>
-
-                        <div className="notebooks-grid">
-
-                            {tipoEmprestimo === "notebook"
-
-                                ? notebooks.map((notebook) => (
-
-                                    <label
-                                        key={notebook.id}
-                                        className={`notebook-card ${
-                                            !notebook.disponivel
-                                                ? "unavailable"
-                                                : ""
-                                        }`}
-                                    >
-
-                                        <input
-                                            type="checkbox"
-                                            name="equipamentos"
-                                            value={notebook.id}
-                                            checked={equipamentosSelecionados.includes(
-                                                notebook.id
-                                            )}
-                                            disabled={!notebook.disponivel}
-                                            onChange={() =>
-                                                selecionarEquipamento(notebook.id)
-                                            }
-                                        />
-
-                                        <span className="notebook-number">
-                        Notebook {notebook.numero}
-                    </span>
-
-                                        <span className="notebook-status">
-                        {notebook.disponivel
-                            ? "Disponível"
-                            : "Emprestado"}
-                    </span>
-
-                                    </label>
-
-                                ))
-
-                                : celulares.map((celular) => (
-
-                                    <label
-                                        key={celular.id}
-                                        className={`notebook-card ${
-                                            !celular.disponivel
-                                                ? "unavailable"
-                                                : ""
-                                        }`}
-                                    >
-
-                                        <input
-                                            type="checkbox"
-                                            name="equipamentos"
-                                            value={celular.id}
-                                            checked={equipamentosSelecionados.includes(
-                                                celular.id
-                                            )}
-                                            disabled={!celular.disponivel}
-                                            onChange={() =>
-                                                selecionarEquipamento(celular.id)
-                                            }
-                                        />
-
-                                        <span className="notebook-number">
-                        Celular {celular.numero}
-                    </span>
-
-                                        <span className="notebook-status">
-                        {celular.disponivel
-                            ? "Disponível"
-                            : "Emprestado"}
-                    </span>
-
-                                    </label>
-
+                                aria-invalid={erro?.campo === "professor"}
+                            />
+                            <datalist id="lista-professores">
+                                {professores.map((nome) => (
+                                    <option key={nome} value={nome} />
                                 ))}
-
+                            </datalist>
                         </div>
 
-                    </fieldset>
-                    {mensagem && (
-                        <div
-                            className={`form-message ${
-                                tipoMensagem === "erro"
-                                    ? "form-message-error"
-                                    : "form-message-success"
-                            }`}
-                            role="alert"
-                        >
-        <span className="form-message-icon">
-            {tipoMensagem === "erro" ? "!" : "✓"}
-        </span>
-
-                            <span>{mensagem}</span>
+                        <div className="campo campo-data">
+                            <label htmlFor="data">Data</label>
+                            <input
+                                id="data"
+                                type="date"
+                                value={data}
+                                min={hojeISO()}
+                                onChange={(event) => setData(event.target.value)}
+                                aria-invalid={erro?.campo === "data"}
+                            />
                         </div>
-                    )}
-
-                    <div className="form-actions">
-                        <Link
-                            href="/"
-                            className="cancel-button"
-                        >
-                            Cancelar
-                        </Link>
-
-                        <button
-                            type="submit"
-                            className="submit-button"
-                        >
-                            Registrar empréstimo
-                        </button>
                     </div>
-                </form>
-            </section>
+                </section>
 
-            {registrando && (
-                <div className="loading-overlay">
-                    <div className="loading-modal">
-                        <Loading mensagem="Registrando empréstimo..." />
+                <section className="passo">
+                    <h2 className="passo-titulo" id="titulo-tipo">
+                        <span className="passo-numero">2</span>
+                        O que vai emprestar?
+                    </h2>
+
+                    <div className="segmentado" role="radiogroup" aria-labelledby="titulo-tipo">
+                        {OPCOES_TIPO.map(({ tipo: opcao, Icone }) => (
+                            <label key={opcao} className="segmento">
+                                <input
+                                    type="radio"
+                                    name="tipo"
+                                    value={opcao}
+                                    checked={tipo === opcao}
+                                    onChange={() => trocarTipo(opcao)}
+                                />
+                                <Icone size={20} aria-hidden="true" />
+                                {NOMES_TIPO[opcao].singular}
+                            </label>
+                        ))}
+                    </div>
+                </section>
+
+                <fieldset className="passo">
+                    <legend className="passo-titulo">
+                        <span className="passo-numero">3</span>
+                        Toque nos {nomes.plural.toLowerCase()} que vão ser levados
+                    </legend>
+
+                    <p className="passo-dica">
+                        {disponiveis.length === 0
+                            ? `Nenhum ${nomes.singular.toLowerCase()} disponível agora.`
+                            : `${disponiveis.length} de ${lista.length} disponíveis`}
+                        {selecionados.length > 0 && <strong> · {selecionados.length} selecionado(s)</strong>}
+                    </p>
+
+                    <div className="grade-equipamentos">
+                        {lista.map((item) => {
+                            const marcado = selecionados.includes(item.id);
+                            return (
+                                <label
+                                    key={item.id}
+                                    className={`equipamento${item.disponivel ? "" : " indisponivel"}`}
+                                >
+                                    <input
+                                        // O primeiro item livre recebe o foco quando falta selecionar.
+                                        id={item.id === disponiveis[0]?.id ? "equipamentos" : undefined}
+                                        type="checkbox"
+                                        checked={marcado}
+                                        disabled={!item.disponivel}
+                                        onChange={() => alternar(item.id)}
+                                    />
+                                    <span className="equipamento-check" aria-hidden="true">
+                                        <Check size={14} strokeWidth={3} />
+                                    </span>
+                                    <span className="equipamento-numero">{item.numero}</span>
+                                    <span className="equipamento-status">
+                                        {item.disponivel ? (marcado ? "Selecionado" : "Livre") : "Emprestado"}
+                                    </span>
+                                </label>
+                            );
+                        })}
+                    </div>
+                </fieldset>
+
+                {erro && (
+                    <p className="aviso aviso-erro" role="alert">
+                        {erro.mensagem}
+                    </p>
+                )}
+
+                <div className="acoes">
+                    <Link href="/" className="botao botao-secundario">
+                        Cancelar
+                    </Link>
+                    <button type="submit" className="botao botao-primario botao-grande" disabled={enviando}>
+                        {rotuloBotao}
+                    </button>
+                </div>
+            </form>
+
+            {enviando && (
+                <div className="sobreposicao">
+                    <div className="modal">
+                        <Loading mensagem="Registrando empréstimo…" />
                     </div>
                 </div>
             )}
 
             {sucesso && (
-                <div className="loading-overlay">
-                    <div className="success-modal">
-                        <div className="success-icon">
-                            ✓
-                        </div>
-
-                        <h2>Empréstimo registrado!</h2>
-
-                        <p>
-                            Redirecionando para a página inicial.
-                        </p>
-                    </div>
-                </div>
+                <Sucesso titulo="Empréstimo registrado!">
+                    <p className="modal-texto">
+                        {professor.trim()} · {contarEquipamentos(tipo, selecionados.length)}
+                    </p>
+                </Sucesso>
             )}
         </main>
     );
-};
-
-export default Formulario;
+}
