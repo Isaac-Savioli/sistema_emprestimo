@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import * as XLSX from "xlsx";
 import { db } from "@/lib/db";
+import { exigirAdminApi } from "@/lib/api";
 import { formatarData, formatarDataHora, hojeISO } from "@/lib/formatar";
 
 type Linha = {
@@ -12,7 +13,10 @@ type Linha = {
     devolvido_em: Date | null;
 };
 
-export async function GET() {
+export async function GET(request: Request) {
+    const { resposta } = await exigirAdminApi(request);
+    if (resposta) return resposta;
+
     try {
         const { rows } = await db.query<Linha>(`
             WITH itens AS (

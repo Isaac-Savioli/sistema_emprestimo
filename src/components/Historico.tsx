@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Download, Search, Trash2 } from "lucide-react";
+import { ArrowLeft, Download, Search, Trash2 } from "lucide-react";
 import Modal from "@/components/Modal";
 import ChipsEquipamentos from "@/components/ChipsEquipamentos";
 import { filtrarEmprestimos, formatarData, formatarDataHora } from "@/lib/formatar";
@@ -72,6 +72,11 @@ export default function Historico({ emprestimosIniciais }: Props) {
 
     return (
         <main className="pagina">
+            <Link href="/admin" className="voltar">
+                <ArrowLeft size={18} aria-hidden="true" />
+                Painel administrativo
+            </Link>
+
             <header className="pagina-topo pagina-topo-linha">
                 <div>
                     <h1>Histórico</h1>

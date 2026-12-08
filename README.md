@@ -66,6 +66,24 @@ Acesse:
 http://localhost:3000
 ```
 
+## 🔐 Painel administrativo
+
+O painel fica em `/admin` (o histórico continua em `/gerenciamento-interno`), e só entra quem fizer login como administrador.
+
+Prepare o banco (só precisa rodar uma vez, e pode repetir sem problema):
+
+```bash
+npm run db:migrar
+```
+
+Crie um administrador. Se o e-mail já existir, o comando troca a senha e desconecta as sessões abertas:
+
+```bash
+npm run admin:criar
+```
+
+Não dá para criar administrador pela tela de login: o único jeito é esse comando.
+
 ## 🌐 Deploy
 
 O projeto está preparado para ser hospedado na **Vercel**, utilizando um banco de dados PostgreSQL hospedado externamente.

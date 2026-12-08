@@ -234,7 +234,11 @@ export default function Formulario({ equipamentos, professores }: Props) {
                                     </span>
                                     <span className="equipamento-numero">{item.numero}</span>
                                     <span className="equipamento-status">
-                                        {item.disponivel ? (marcado ? "Selecionado" : "Livre") : "Emprestado"}
+                                        {marcado
+                                            ? "Selecionado"
+                                            : item.emprestado
+                                              ? "Emprestado"
+                                              : (item.estado ?? "Livre")}
                                     </span>
                                 </label>
                             );

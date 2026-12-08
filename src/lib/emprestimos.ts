@@ -13,38 +13,61 @@ import type {
 // custa latência de rede, então evitar BEGIN/SELECT/UPDATE/COMMIT separados
 // deixa empréstimo e devolução bem mais rápidos (e uma instrução já é atômica).
 
-const TABELAS: Record<TipoEquipamento, { tabela: string; coluna: string }> = {
-    notebook: { tabela: "emprestimo_notebooks", coluna: "notebook_id" },
-    celular: { tabela: "emprestimo_celulares", coluna: "celular_id" },
+// Nomes de tabela não podem ir como parâmetro ($1) no SQL; por isso só
+// entram na consulta valores fixos deste mapa, nunca texto do usuário.
+export const TABELAS: Record<TipoEquipamento, { equipamentos: string; tabela: string; coluna: string }> = {
+    notebook: { equipamentos: "notebooks", tabela: "emprestimo_notebooks", coluna: "notebook_id" },
+    celular: { equipamentos: "celulares", tabela: "emprestimo_celulares", coluna: "celular_id" },
 };
 
-/** Converte o id vindo da URL em inteiro positivo (ou null se inválido). */
-export function paraId(valor: string): number | null {
-    const id = Number(valor);
-    return Number.isInteger(id) && id > 0 ? id : null;
+/** Maior valor de uma coluna INTEGER do Postgres. */
+export const ID_MAXIMO = 2_147_483_647;
+
+/** Id inteiro positivo dentro do limite do banco (ou false). */
+export function idValido(valor: unknown): valor is number {
+    return Number.isInteger(valor) && (valor as number) > 0 && (valor as number) <= ID_MAXIMO;
 }
 
+/**
+ * Converte o id vindo da URL em inteiro positivo (ou null se inválido).
+ * Aceita só dígitos: "1e3", "0x10", " 5" e ids gigantes viram 404 em vez de erro 500.
+ */
+export function paraId(valor: string): number | null {
+    if (!/^\d{1,10}$/.test(valor)) return null;
+    const id = Number(valor);
+    return idValido(id) ? id : null;
+}
+
+/** O equipamento escolhido está num estado que bloqueia empréstimo (ex.: manutenção). */
+export class EquipamentoBloqueadoError extends Error {}
+
 export async function listarEquipamentos(): Promise<EquipamentosPorTipo> {
-    const { rows } = await db.query<EquipamentoDisponivel & { tipo: TipoEquipamento }>(`
-        SELECT 'notebook' AS tipo, n.id, n.numero,
-               NOT EXISTS (
+    const { rows } = await db.query<
+        EquipamentoDisponivel & { tipo: TipoEquipamento; bloqueado: boolean }
+    >(`
+        SELECT 'notebook' AS tipo, n.id, n.numero, s.nome AS estado,
+               COALESCE(s.bloqueia_emprestimo, FALSE) AS bloqueado,
+               EXISTS (
                    SELECT 1 FROM emprestimo_notebooks en
                    WHERE en.notebook_id = n.id AND en.devolvido_em IS NULL
-               ) AS disponivel
+               ) AS emprestado
         FROM notebooks n
+        LEFT JOIN estados_equipamento s ON s.id = n.estado_id
         UNION ALL
-        SELECT 'celular', c.id, c.numero,
-               NOT EXISTS (
+        SELECT 'celular', c.id, c.numero, s.nome,
+               COALESCE(s.bloqueia_emprestimo, FALSE),
+               EXISTS (
                    SELECT 1 FROM emprestimo_celulares ec
                    WHERE ec.celular_id = c.id AND ec.devolvido_em IS NULL
                )
         FROM celulares c
+        LEFT JOIN estados_equipamento s ON s.id = c.estado_id
         ORDER BY tipo DESC, id
     `);
 
     const resultado: EquipamentosPorTipo = { notebook: [], celular: [] };
-    for (const { tipo, ...equipamento } of rows) {
-        resultado[tipo].push(equipamento);
+    for (const { tipo, bloqueado, ...equipamento } of rows) {
+        resultado[tipo].push({ ...equipamento, disponivel: !equipamento.emprestado && !bloqueado });
     }
     return resultado;
 }
@@ -120,6 +143,9 @@ export async function buscarEmprestimo(id: number): Promise<Emprestimo | null> {
  * Cria o empréstimo e seus itens numa única instrução (atômica).
  * Se algum equipamento já estiver emprestado, o índice único parcial
  * do banco (idx_*_emprestimo_ativo) recusa com o código 23505.
+ * Se algum estiver num estado que bloqueia (ex.: manutenção), nada é
+ * gravado e é lançado EquipamentoBloqueadoError — a checagem é feita aqui
+ * no servidor, então não adianta forçar o id pela API.
  */
 export async function registrarEmprestimo(dados: {
     professor: string;
@@ -127,13 +153,19 @@ export async function registrarEmprestimo(dados: {
     tipo: TipoEquipamento;
     equipamentos: number[];
 }): Promise<number> {
-    const { tabela, coluna } = TABELAS[dados.tipo];
+    const { equipamentos, tabela, coluna } = TABELAS[dados.tipo];
 
     const { rows } = await db.query<{ id: number }>(
         `
-        WITH novo AS (
+        WITH bloqueado AS (
+            SELECT EXISTS (
+                SELECT 1 FROM ${equipamentos} e
+                JOIN estados_equipamento s ON s.id = e.estado_id
+                WHERE e.id = ANY($4::int[]) AND s.bloqueia_emprestimo
+            ) AS sim
+        ), novo AS (
             INSERT INTO emprestimos (professor, data_emprestimo, tipo_emprestimo)
-            VALUES ($1, $2, $3)
+            SELECT $1, $2, $3 FROM bloqueado WHERE NOT bloqueado.sim
             RETURNING id
         ), itens AS (
             INSERT INTO ${tabela} (emprestimo_id, ${coluna})
@@ -144,6 +176,7 @@ export async function registrarEmprestimo(dados: {
         [dados.professor, dados.data, dados.tipo, dados.equipamentos]
     );
 
+    if (rows.length === 0) throw new EquipamentoBloqueadoError();
     return rows[0].id;
 }
 

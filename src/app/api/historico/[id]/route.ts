@@ -1,14 +1,11 @@
 import { NextResponse } from "next/server";
 import { createHash, timingSafeEqual } from "node:crypto";
+import { erro, exigirAdminApi, lerJson } from "@/lib/api";
 import { excluirEmprestimo, paraId } from "@/lib/emprestimos";
 
 type Params = {
     params: Promise<{ id: string }>;
 };
-
-function erro(mensagem: string, status: number) {
-    return NextResponse.json({ erro: mensagem }, { status });
-}
 
 /** Compara em tempo constante para não vazar a senha por medição de tempo. */
 function senhaCorreta(senha: string) {
@@ -20,16 +17,14 @@ function senhaCorreta(senha: string) {
 }
 
 export async function DELETE(request: Request, { params }: Params) {
+    // Precisa estar logado como admin E informar a senha de exclusão.
+    const { resposta } = await exigirAdminApi(request);
+    if (resposta) return resposta;
+
     const id = paraId((await params).id);
     if (!id) return erro("ID do empréstimo inválido.", 400);
 
-    let senha: unknown;
-    try {
-        ({ senha } = await request.json());
-    } catch {
-        return erro("Senha não informada.", 401);
-    }
-
+    const senha = (await lerJson(request))?.senha;
     if (typeof senha !== "string" || !senha) {
         return erro("Senha não informada.", 401);
     }

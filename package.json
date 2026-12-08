@@ -6,7 +6,9 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "db:migrar": "node --env-file=.env.local scripts/migrar.mjs",
+    "admin:criar": "node --env-file=.env.local scripts/criar-admin.mjs"
   },
   "dependencies": {
     "lucide-react": "^1.48.0",

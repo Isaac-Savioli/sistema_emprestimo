@@ -7,6 +7,7 @@ import BotaoDevolver from "@/components/BotaoDevolver";
 import ChipsEquipamentos from "@/components/ChipsEquipamentos";
 import { buscarEmprestimo, paraId } from "@/lib/emprestimos";
 import { contarEquipamentos, formatarData, formatarDataHora } from "@/lib/formatar";
+import { obterAdmin } from "@/lib/sessao";
 
 export const metadata: Metadata = { title: "Detalhes do empréstimo" };
 
@@ -20,6 +21,8 @@ export default async function EmprestimoDetalhes({ params }: Props) {
     const id = paraId((await params).id);
     const emprestimo = id ? await buscarEmprestimo(id) : null;
     if (!emprestimo) notFound();
+    // Devolvidos são histórico (só admin). Trocar o número na URL não revela nada.
+    if (emprestimo.devolvido && !(await obterAdmin())) notFound();
 
     return (
         <main className="pagina pagina-estreita">

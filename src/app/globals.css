@@ -464,6 +464,7 @@ h1 {
 }
 
 .campo input,
+.campo select,
 .busca input {
     width: 100%;
     min-height: 48px;
@@ -476,6 +477,7 @@ h1 {
 }
 
 .campo input:focus,
+.campo select:focus,
 .busca:focus-within {
     border-color: var(--primario);
     outline: 3px solid rgba(37, 99, 235, 0.25);
@@ -577,6 +579,8 @@ h1 {
 
 .equipamento-status {
     font-size: 0.8rem;
+    line-height: 1.25;
+    text-align: center;
     color: var(--suave);
 }
 
@@ -927,6 +931,271 @@ h1 {
 }
 
 /* =========================
+   ÁREA ADMINISTRATIVA
+========================= */
+
+.container > p.admin-saudacao {
+    margin: 0 auto 10px;
+    font-size: 0.9rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+}
+
+.admin-rodape {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 36px;
+}
+
+/* Login */
+
+.login {
+    width: min(420px, 100%);
+}
+
+.login h1 {
+    font-size: 1.6rem;
+}
+
+.login-icone {
+    display: grid;
+    place-items: center;
+    width: 52px;
+    height: 52px;
+    margin-bottom: 16px;
+    border-radius: 14px;
+    background: var(--primario);
+    color: #fff;
+}
+
+.login-texto {
+    margin: 4px 0 8px;
+    font-size: 0.95rem;
+}
+
+.login .campo {
+    margin-top: 16px;
+}
+
+.login-botao {
+    width: 100%;
+    margin-top: 24px;
+}
+
+.campo-senha {
+    position: relative;
+}
+
+.campo-senha input {
+    padding-right: 48px;
+}
+
+.campo-senha-botao {
+    position: absolute;
+    top: 50%;
+    right: 4px;
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    border: 0;
+    border-radius: var(--raio-pequeno);
+    background: transparent;
+    color: var(--suave);
+    transform: translateY(-50%);
+}
+
+.campo-senha-botao:hover {
+    color: var(--texto);
+    background: var(--fundo);
+}
+
+/* Cores dos estados (lista fixa; o admin só escolhe entre elas) */
+
+.cor-cinza    { --cor-fundo: #f3f4f6; --cor-texto: #374151; --cor-ponto: #6b7280; }
+.cor-vermelho { --cor-fundo: #fef2f2; --cor-texto: #b91c1c; --cor-ponto: #dc2626; }
+.cor-laranja  { --cor-fundo: #fff7ed; --cor-texto: #c2410c; --cor-ponto: #ea580c; }
+.cor-amarelo  { --cor-fundo: #fefce8; --cor-texto: #a16207; --cor-ponto: #ca8a04; }
+.cor-verde    { --cor-fundo: #f0fdf4; --cor-texto: #15803d; --cor-ponto: #16a34a; }
+.cor-azul     { --cor-fundo: #eff6ff; --cor-texto: #1d4ed8; --cor-ponto: #2563eb; }
+.cor-roxo     { --cor-fundo: #faf5ff; --cor-texto: #7e22ce; --cor-ponto: #9333ea; }
+
+.selo-estado {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    max-width: 100%;
+    padding: 3px 10px;
+    background: var(--cor-fundo);
+    color: var(--cor-texto);
+    font-size: 0.8rem;
+    overflow-wrap: anywhere;
+}
+
+.ponto-cor {
+    flex-shrink: 0;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--cor-ponto);
+}
+
+.item-regra {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    color: var(--suave);
+    font-size: 0.85rem;
+    font-weight: 600;
+}
+
+.item-descricao {
+    margin-top: 8px;
+    overflow-wrap: anywhere;
+}
+
+.item-info > .item-meta:last-child {
+    margin-bottom: 0;
+}
+
+/* Formulário de estado */
+
+.campo-cores {
+    min-width: 0;
+    margin-inline: 0;
+    padding: 0;
+    border: 0;
+}
+
+.campo-cores legend {
+    margin-bottom: 6px;
+    font-size: 0.95rem;
+    font-weight: 600;
+}
+
+.cores {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.cor-opcao {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    border: 2px solid var(--borda);
+    border-radius: 50%;
+    background: var(--cor-fundo);
+    cursor: pointer;
+}
+
+.cor-opcao input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.cor-opcao .ponto-cor {
+    width: 18px;
+    height: 18px;
+}
+
+.cor-opcao:has(input:checked) {
+    border-color: var(--cor-ponto);
+    box-shadow: 0 0 0 2px var(--superficie), 0 0 0 4px var(--cor-ponto);
+}
+
+.cor-opcao:has(input:focus-visible) {
+    outline: 3px solid var(--foco);
+    outline-offset: 4px;
+}
+
+.interruptor {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    margin-top: 20px;
+    padding: 14px;
+    border: 1px solid var(--borda-forte);
+    border-radius: var(--raio-pequeno);
+    cursor: pointer;
+}
+
+.interruptor input {
+    flex-shrink: 0;
+    width: 20px;
+    height: 20px;
+    margin-top: 2px;
+    accent-color: var(--primario);
+}
+
+.interruptor-texto {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+/* Equipamentos */
+
+.segmentado-topo {
+    margin-bottom: 16px;
+}
+
+.cadastro-equipamento {
+    margin-bottom: 24px;
+    padding: 24px;
+}
+
+.cadastro-equipamento .passo-titulo {
+    margin-bottom: 16px;
+}
+
+.cadastro-linha {
+    display: grid;
+    grid-template-columns: 160px 1fr auto;
+    align-items: end;
+    gap: 16px;
+}
+
+.cadastro-botao {
+    min-height: 48px;
+}
+
+.grade-admin {
+    grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+}
+
+.equipamento-admin {
+    gap: 6px;
+    min-height: 96px;
+    font: inherit;
+    color: inherit;
+}
+
+.equipamento-admin .selo-estado {
+    font-size: 0.75rem;
+}
+
+.modal-acoes-separadas {
+    align-items: center;
+    justify-content: space-between;
+}
+
+.modal-acoes-grupo {
+    display: flex;
+    gap: 10px;
+}
+
+.modal-nota {
+    max-width: 200px;
+    font-size: 0.8rem;
+}
+
+/* =========================
    CELULAR
 ========================= */
 
@@ -986,5 +1255,23 @@ h1 {
 
     .modal-acoes .botao {
         width: 100%;
+    }
+
+    .modal-acoes-grupo {
+        flex-direction: column-reverse;
+        width: 100%;
+    }
+
+    .modal-nota {
+        max-width: none;
+        text-align: center;
+    }
+
+    .cadastro-linha {
+        grid-template-columns: 1fr;
+    }
+
+    .admin-rodape > * {
+        flex: 1;
     }
 }
