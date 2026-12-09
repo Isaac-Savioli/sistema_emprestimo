@@ -3,9 +3,11 @@
 import { useState } from "react";
 import Link from "next/link";
 import { Search } from "lucide-react";
+import BotaoAdicionar from "@/components/BotaoAdicionar";
 import BotaoDevolver from "@/components/BotaoDevolver";
+import BotaoTrocar from "@/components/BotaoTrocar";
 import ChipsEquipamentos from "@/components/ChipsEquipamentos";
-import { contarEquipamentos, filtrarEmprestimos, formatarData } from "@/lib/formatar";
+import { contarEquipamentos, filtrarEmprestimos, formatarData, itensPendentes } from "@/lib/formatar";
 import type { Emprestimo } from "@/lib/tipos";
 
 type Props = {
@@ -50,25 +52,42 @@ export default function ListaDevolucao({ emprestimos }: Props) {
                 </div>
             ) : (
                 <ul className="lista">
-                    {visiveis.map((emprestimo) => (
-                        <li key={emprestimo.id} className="cartao item-emprestimo">
-                            <div className="item-info">
-                                <h2 className="item-titulo">{emprestimo.professor}</h2>
-                                <p className="item-meta">
-                                    {contarEquipamentos(emprestimo.tipo_emprestimo, emprestimo.equipamentos.length)}
-                                    {" · "}emprestado em {formatarData(emprestimo.data_emprestimo)}
-                                </p>
-                                <ChipsEquipamentos
-                                    tipo={emprestimo.tipo_emprestimo}
-                                    equipamentos={emprestimo.equipamentos}
-                                />
-                            </div>
+                    {visiveis.map((emprestimo) => {
+                        const pendentes = itensPendentes(emprestimo);
+                        const devolvidos = emprestimo.equipamentos.filter(
+                            (item) => item.devolvido_em && !item.trocado_por
+                        ).length;
+                        const trocas = emprestimo.equipamentos.filter((item) => item.trocado_por).length;
+                        const adicionados = emprestimo.equipamentos.filter((item) => item.adicionado_em).length;
 
-                            <div className="item-acoes">
-                                <BotaoDevolver emprestimo={emprestimo} />
-                            </div>
-                        </li>
-                    ))}
+                        return (
+                            <li key={emprestimo.id} className="cartao item-emprestimo">
+                                <div className="item-info">
+                                    <h2 className="item-titulo">{emprestimo.professor}</h2>
+                                    <p className="item-meta">
+                                        {contarEquipamentos(emprestimo.tipo_emprestimo, pendentes.length)}
+                                        {" · "}emprestado em {formatarData(emprestimo.data_emprestimo)}
+                                        {devolvidos > 0 && ` · ${devolvidos} já ${devolvidos === 1 ? "devolvido" : "devolvidos"}`}
+                                        {trocas > 0 && ` · ${trocas} ${trocas === 1 ? "troca" : "trocas"}`}
+                                        {adicionados > 0 &&
+                                            ` · ${adicionados} ${adicionados === 1 ? "adicionado" : "adicionados"} depois`}
+                                    </p>
+                                    <ChipsEquipamentos tipo={emprestimo.tipo_emprestimo} equipamentos={pendentes} />
+                                    {(devolvidos > 0 || trocas > 0 || adicionados > 0) && (
+                                        <Link href={`/emprestimos/${emprestimo.id}`} className="item-link">
+                                            Ver o que já aconteceu
+                                        </Link>
+                                    )}
+                                </div>
+
+                                <div className="item-acoes">
+                                    <BotaoAdicionar emprestimo={emprestimo} />
+                                    <BotaoTrocar emprestimo={emprestimo} />
+                                    <BotaoDevolver emprestimo={emprestimo} />
+                                </div>
+                            </li>
+                        );
+                    })}
                 </ul>
             )}
         </>

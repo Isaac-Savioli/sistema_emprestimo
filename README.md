@@ -9,6 +9,11 @@ Sistema web desenvolvido para facilitar o **controle de empréstimos de notebook
 * Registrar os notebooks emprestados
 * Visualizar empréstimos registrados
 * Identificar cada empréstimo por ID
+* Devolver só parte dos equipamentos de um empréstimo (o restante continua em andamento)
+* Trocar um ou mais equipamentos de um empréstimo já feito, inclusive pegando de volta um que já foi dele (ex.: devolvido para carregar)
+* Adicionar mais equipamentos a um empréstimo em andamento
+* Histórico item a item: o que foi devolvido, quando, cada troca e cada equipamento adicionado
+* Histórico do painel admin atualizado sozinho a cada nova alteração
 * Página 404 personalizada
 * Popups de carregamento e sucesso
 

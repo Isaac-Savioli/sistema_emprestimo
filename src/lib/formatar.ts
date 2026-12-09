@@ -40,6 +40,39 @@ export function contarEquipamentos(tipo: TipoEquipamento, quantidade: number) {
     return `${quantidade} ${nome.toLowerCase()}`;
 }
 
+/** Itens que ainda estão com o professor (nem devolvidos nem trocados). */
+export function itensPendentes(emprestimo: Emprestimo) {
+    return emprestimo.equipamentos.filter((item) => !item.devolvido_em);
+}
+
+/**
+ * Uma alteração feita num empréstimo depois de criado:
+ * troca (`de` voltou e `para` foi no lugar) ou adição (`numero` foi junto).
+ */
+export type Alteracao =
+    | { tipo: "troca"; item_id: number; de: string; para: string; em: string }
+    | { tipo: "adicao"; item_id: number; numero: string; em: string };
+
+/** Trocas e adições de um empréstimo, da mais antiga para a mais recente. */
+export function alteracoesDoEmprestimo(emprestimo: Emprestimo): Alteracao[] {
+    const alteracoes: Alteracao[] = [];
+    for (const item of emprestimo.equipamentos) {
+        if (item.trocado_por && item.devolvido_em) {
+            alteracoes.push({
+                tipo: "troca",
+                item_id: item.item_id,
+                de: item.numero,
+                para: item.trocado_por,
+                em: item.devolvido_em,
+            });
+        }
+        if (item.adicionado_em) {
+            alteracoes.push({ tipo: "adicao", item_id: item.item_id, numero: item.numero, em: item.adicionado_em });
+        }
+    }
+    return alteracoes.sort((a, b) => Date.parse(a.em) - Date.parse(b.em) || a.item_id - b.item_id);
+}
+
 /** Remove acentos e caixa para buscas ("José" encontra "jose"). */
 export function normalizar(texto: string) {
     return texto.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase().trim();
