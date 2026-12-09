@@ -3,10 +3,12 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { ArrowLeft } from "lucide-react";
+import BotaoAdicionar from "@/components/BotaoAdicionar";
 import BotaoDevolver from "@/components/BotaoDevolver";
-import ChipsEquipamentos from "@/components/ChipsEquipamentos";
+import BotaoTrocar from "@/components/BotaoTrocar";
+import SituacaoItens from "@/components/SituacaoItens";
 import { buscarEmprestimo, paraId } from "@/lib/emprestimos";
-import { contarEquipamentos, formatarData, formatarDataHora } from "@/lib/formatar";
+import { contarEquipamentos, formatarData, formatarDataHora, itensPendentes } from "@/lib/formatar";
 import { obterAdmin } from "@/lib/sessao";
 
 export const metadata: Metadata = { title: "Detalhes do empréstimo" };
@@ -23,6 +25,9 @@ export default async function EmprestimoDetalhes({ params }: Props) {
     if (!emprestimo) notFound();
     // Devolvidos são histórico (só admin). Trocar o número na URL não revela nada.
     if (emprestimo.devolvido && !(await obterAdmin())) notFound();
+
+    const pendentes = itensPendentes(emprestimo);
+    const originais = emprestimo.equipamentos.filter((item) => !item.no_lugar_de);
 
     return (
         <main className="pagina pagina-estreita">
@@ -47,10 +52,18 @@ export default async function EmprestimoDetalhes({ params }: Props) {
                         <dt>Emprestado em</dt>
                         <dd>{formatarData(emprestimo.data_emprestimo)}</dd>
                     </div>
-                    <div>
-                        <dt>Quantidade</dt>
-                        <dd>{contarEquipamentos(emprestimo.tipo_emprestimo, emprestimo.equipamentos.length)}</dd>
-                    </div>
+                    {emprestimo.devolvido ? (
+                        <div>
+                            <dt>Quantidade</dt>
+                            {/* Itens que entraram por troca não contam de novo. */}
+                            <dd>{contarEquipamentos(emprestimo.tipo_emprestimo, originais.length)}</dd>
+                        </div>
+                    ) : (
+                        <div>
+                            <dt>Com o professor</dt>
+                            <dd>{contarEquipamentos(emprestimo.tipo_emprestimo, pendentes.length)}</dd>
+                        </div>
+                    )}
                     {emprestimo.devolvido_em && (
                         <div>
                             <dt>Devolvido em</dt>
@@ -59,10 +72,13 @@ export default async function EmprestimoDetalhes({ params }: Props) {
                     )}
                 </dl>
 
-                <ChipsEquipamentos tipo={emprestimo.tipo_emprestimo} equipamentos={emprestimo.equipamentos} />
+                <h2 className="detalhes-subtitulo">Equipamentos</h2>
+                <SituacaoItens tipo={emprestimo.tipo_emprestimo} itens={emprestimo.equipamentos} />
 
                 {!emprestimo.devolvido && (
                     <div className="detalhes-acoes">
+                        <BotaoAdicionar emprestimo={emprestimo} />
+                        <BotaoTrocar emprestimo={emprestimo} />
                         <BotaoDevolver emprestimo={emprestimo} />
                     </div>
                 )}

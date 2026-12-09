@@ -713,6 +713,123 @@ h1 {
     font-weight: 600;
 }
 
+/* Itens que já voltaram (devolução parcial ou troca) */
+.chip-devolvido,
+.chip-trocado {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 6px;
+    background: var(--superficie);
+    border-style: dashed;
+    color: var(--suave);
+}
+
+.chip-riscado {
+    text-decoration: line-through;
+}
+
+.chip-situacao {
+    font-size: 0.75rem;
+    font-weight: 700;
+}
+
+.chip-devolvido .chip-situacao {
+    color: var(--sucesso);
+}
+
+.chip-trocado .chip-situacao {
+    color: var(--foco);
+}
+
+.item-link {
+    display: inline-block;
+    margin-top: 10px;
+    color: var(--suave);
+    font-size: 0.85rem;
+    font-weight: 600;
+}
+
+.item-link:hover {
+    color: var(--texto);
+}
+
+/* Situação item a item (página de detalhes) */
+.detalhes-subtitulo {
+    margin-bottom: 10px;
+    font-size: 1rem;
+    font-weight: 700;
+}
+
+.situacao-itens {
+    display: flex;
+    flex-direction: column;
+    border: 1px solid var(--borda);
+    border-radius: var(--raio-pequeno);
+}
+
+.situacao-item {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 4px 16px;
+    padding: 12px 14px;
+}
+
+.situacao-item + .situacao-item {
+    border-top: 1px solid var(--borda);
+}
+
+.situacao-nome {
+    font-weight: 700;
+}
+
+.situacao-texto {
+    font-size: 0.9rem;
+    font-weight: 600;
+}
+
+.situacao-pendente .situacao-texto {
+    color: var(--alerta);
+}
+
+.situacao-devolvido .situacao-texto {
+    color: var(--sucesso);
+}
+
+.situacao-trocado .situacao-nome {
+    color: var(--suave);
+    text-decoration: line-through;
+}
+
+.situacao-trocado .situacao-texto {
+    color: var(--foco);
+}
+
+/* Seções dentro de modais (troca) */
+.modal-secao {
+    margin-top: 16px;
+}
+
+.modal-secao-titulo {
+    margin-bottom: 10px;
+    font-weight: 700;
+}
+
+.troca-dica {
+    margin: -4px 0 10px;
+}
+
+/* Na troca: livres que não dá para marcar agora (todos os que voltam já têm par). */
+.grade-troca-entra .equipamento:has(input:disabled:not(:checked)) {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.grade-troca-entra .equipamento:has(input:disabled:not(:checked)):hover {
+    border-color: var(--borda-forte);
+}
+
 .selo {
     padding: 2px 10px;
     border-radius: 999px;
@@ -728,6 +845,46 @@ h1 {
 .selo-devolvido {
     background: var(--sucesso-fundo);
     color: var(--sucesso);
+}
+
+.selo-troca {
+    background: #eff6ff;
+    color: var(--foco);
+}
+
+/* Trocas realizadas num empréstimo (histórico) */
+.trocas {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin: 12px 0 0;
+    padding: 10px 12px;
+    border-left: 3px solid var(--foco);
+    border-radius: 0 var(--raio-pequeno) var(--raio-pequeno) 0;
+    background: var(--fundo);
+    list-style: none;
+}
+
+.troca {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+    font-size: 0.9rem;
+}
+
+.troca svg {
+    flex-shrink: 0;
+    color: var(--foco);
+}
+
+.troca-par {
+    font-weight: 700;
+}
+
+.troca-quando {
+    color: var(--suave);
+    font-variant-numeric: tabular-nums;
 }
 
 .mostrar-mais {
@@ -817,6 +974,7 @@ h1 {
 .detalhes-acoes {
     display: flex;
     justify-content: flex-end;
+    gap: 8px;
     margin-top: 28px;
 }
 
@@ -868,23 +1026,47 @@ h1 {
     margin-top: 24px;
 }
 
-.modal-sucesso {
+/* Popup de sucesso (mesmo visual da versão original) */
+.sobreposicao-sucesso {
+    animation: none;
+}
+
+.popup-sucesso {
+    width: min(100%, 380px);
+    padding: 32px;
+    border: 1px solid var(--borda);
+    border-radius: 16px;
+    background: var(--superficie);
     text-align: center;
+    box-shadow: 0 20px 50px rgba(15, 23, 42, 0.2);
 }
 
-.modal-sucesso .modal-texto {
-    margin: 0 0 4px;
-}
-
-.sucesso-icone {
-    display: grid;
-    place-items: center;
-    width: 56px;
-    height: 56px;
-    margin: 0 auto 14px;
+.popup-sucesso-icone {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 52px;
+    height: 52px;
+    margin: 0 auto 18px;
     border-radius: 50%;
-    background: var(--sucesso-fundo);
-    color: var(--sucesso);
+    background: #dcfce7;
+    color: #16a34a;
+    font-size: 1.5rem;
+    font-weight: 800;
+}
+
+.popup-sucesso h2 {
+    margin: 0 0 8px;
+    color: var(--texto);
+    font-size: 1.3rem;
+    font-weight: 750;
+}
+
+.popup-sucesso p {
+    margin: 0;
+    color: var(--suave);
+    font-size: 0.95rem;
+    line-height: 1.5;
 }
 
 /* =========================
@@ -1241,8 +1423,15 @@ h1 {
         padding: 18px;
     }
 
-    .item-acoes > * {
-        flex: 1;
+    /* Adicionar / Trocar / Devolver: quebram de linha se não couberem. */
+    .item-acoes,
+    .detalhes-acoes {
+        flex-wrap: wrap;
+    }
+
+    .item-acoes > *,
+    .detalhes-acoes > * {
+        flex: 1 1 auto;
     }
 
     .acoes {

@@ -57,7 +57,25 @@ export type Emprestimo = {
     devolvido: boolean;
     /** ISO 8601 ou null se ainda não foi devolvido */
     devolvido_em: string | null;
-    equipamentos: Equipamento[];
+    equipamentos: ItemEmprestimo[];
+};
+
+/** Um equipamento dentro de um empréstimo, com a situação dele. */
+export type ItemEmprestimo = Equipamento & {
+    /**
+     * Id da linha deste item no empréstimo. Diferente de `id` (o equipamento):
+     * o mesmo equipamento pode aparecer mais de uma vez num empréstimo, se
+     * saiu numa troca e depois voltou.
+     */
+    item_id: number;
+    /** ISO 8601 de quando este item voltou (devolução ou troca), ou null se ainda está com o professor. */
+    devolvido_em: string | null;
+    /** ISO 8601 de quando foi adicionado a um empréstimo já em andamento (null nos originais e nas trocas). */
+    adicionado_em: string | null;
+    /** Número do equipamento que entrou no lugar deste numa troca. */
+    trocado_por: string | null;
+    /** Número do equipamento que este substituiu numa troca. */
+    no_lugar_de: string | null;
 };
 
 export const NOMES_TIPO: Record<TipoEquipamento, { singular: string; plural: string }> = {

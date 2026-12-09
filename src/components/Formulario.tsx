@@ -270,13 +270,7 @@ export default function Formulario({ equipamentos, professores }: Props) {
                 </div>
             )}
 
-            {sucesso && (
-                <Sucesso titulo="Empréstimo registrado!">
-                    <p className="modal-texto">
-                        {professor.trim()} · {contarEquipamentos(tipo, selecionados.length)}
-                    </p>
-                </Sucesso>
-            )}
+            {sucesso && <Sucesso titulo="Empréstimo registrado!" />}
         </main>
     );
 }
