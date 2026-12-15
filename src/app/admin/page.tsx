@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { History, PackagePlus, Tags } from "lucide-react";
+import { ChartColumn, History, PackagePlus, Tags } from "lucide-react";
 import BotaoSair from "@/components/admin/BotaoSair";
 import { exigirAdmin } from "@/lib/sessao";
 
@@ -55,6 +55,10 @@ export default async function PainelAdmin() {
                 </div>
 
                 <div className="admin-rodape">
+                    <Link href="/admin/analytics" className="botao botao-secundario">
+                        <ChartColumn size={18} aria-hidden="true" />
+                        Analytics
+                    </Link>
                     <Link href="/gerenciamento-interno" className="botao botao-secundario">
                         <History size={18} aria-hidden="true" />
                         Histórico de empréstimos
